@@ -1,0 +1,57 @@
+Bootstrap: docker
+From: ubuntu:22.04
+
+%labels
+    Author Deepak Poduval
+    Version v1.0
+    Description ERV pipeline container using pip (no conda)
+
+%post
+    set -eux
+    export DEBIAN_FRONTEND=noninteractive
+    export HOME=/root
+
+    echo "==== Installing system and bioinformatics tools ===="
+    apt-get update && apt-get install -y \
+        python3 python3-pip python3-dev \
+        samtools \
+        bowtie2 \
+        git \
+        build-essential \
+        wget \
+        vim \
+        htop \
+        unzip \
+        curl \
+        zlib1g-dev \
+        libbz2-dev \
+        liblzma-dev \
+        default-jdk \
+        && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+    echo "==== Installing Python packages ===="
+    python3 -m pip install --no-cache-dir --upgrade pip
+    pip install --no-cache-dir htseq numpy pandas
+
+    echo "==== Cloning ERV pipeline ===="
+    git clone https://github.com/BraunLab/ERV_pipelines.git /opt/ERV_pipelines
+    
+    # Create 'python' symlink for compatibility
+    ln -s /usr/bin/python3 /usr/local/bin/python
+
+%environment
+    export PATH="/usr/local/bin:$PATH"
+    export reference="/opt/ERV_pipelines/eNM_ref"
+    export scripts="/opt/ERV_pipelines"
+
+%runscript
+    echo "Welcome to the ERV pipeline container!"
+    exec "$@"
+
+%test
+    echo "==== Running container test ===="
+    python --version
+    htseq-count --help | head -n 5
+    samtools --version
+    bowtie2 --version
+

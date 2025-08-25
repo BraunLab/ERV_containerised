@@ -1,0 +1,93 @@
+Bootstrap: docker
+From: ubuntu:22.04
+
+%environment
+  export PATH=/usr/local/bin:$PATH
+  export LC_ALL=C
+  export LANG=C.UTF-8
+  export LD_LIBRARY_PATH=/usr/local/lib/salmon:$LD_LIBRARY_PATH
+
+%post
+  export DEBIAN_FRONTEND=noninteractive
+
+  apt-get update && apt-get install -y \
+    build-essential \
+    wget \
+    curl \
+    unzip \
+    pigz \
+    openjdk-17-jdk \
+    zlib1g-dev \
+    libncurses5-dev \
+    libbz2-dev \
+    liblzma5 \
+    liblzma-dev \
+    xz-utils \
+    git \
+    libffi-dev \
+    libssl-dev \
+    libxml2-dev \
+    libxslt1-dev \
+    libcurl4-openssl-dev \
+    cmake \
+    pkg-config \
+    automake \
+    autoconf \
+    libtool \
+    python3 \
+    python3-pip && \
+    ln -s /usr/bin/python3 /usr/bin/python && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+
+  cd /opt
+
+  # Install STAR
+  wget https://github.com/alexdobin/STAR/archive/2.7.8a.tar.gz && \
+    tar -xzf 2.7.8a.tar.gz && \
+    cd STAR-2.7.8a/source && make STAR && \
+    cp STAR /usr/local/bin/ && \
+    cd /opt && rm -rf STAR-2.7.8a*
+
+  # Install GATK
+  wget -O gatk.zip https://github.com/broadinstitute/gatk/releases/download/4.4.0.0/gatk-4.4.0.0.zip && \
+    unzip gatk.zip && \
+    ln -s /opt/gatk-4.4.0.0/gatk /usr/local/bin/gatk && \
+    rm gatk.zip
+
+  # Install SAMtools
+  wget https://github.com/samtools/samtools/releases/download/1.16.1/samtools-1.16.1.tar.bz2 && \
+    tar -xvjf samtools-1.16.1.tar.bz2 && \
+    cd samtools-1.16.1 && \
+    ./configure --prefix=/usr/local && make && make install && \
+    cd /opt && rm -rf samtools-1.16.1*
+
+  # Install Salmon 1.4.0 with safe library bundling
+  wget https://github.com/COMBINE-lab/salmon/releases/download/v1.4.0/salmon-1.4.0_linux_x86_64.tar.gz && \
+    tar -xzf salmon-1.4.0_linux_x86_64.tar.gz && \
+    cp salmon-latest_linux_x86_64/bin/salmon /usr/local/bin/ && \
+    chmod +x /usr/local/bin/salmon
+
+  # Copy only non-system libraries
+  mkdir -p /usr/local/lib/salmon && \
+    cp salmon-latest_linux_x86_64/lib/libtbb* /usr/local/lib/salmon/ && \
+    cp salmon-latest_linux_x86_64/lib/liblzma.so.0 /usr/local/lib/salmon/
+
+  # Clean up
+  rm -rf salmon-latest_linux_x86_64 salmon-1.4.0_linux_x86_64.tar.gz
+
+%labels
+  Author Deepak Poduval
+  Version 1.1
+  Description "HQ pipeline: Salmon, STAR, SAMtools, GATK with safe shared libraries"
+
+%runscript
+  echo "HQ Pipeline container ready!"
+  exec "$@"
+
+%test
+  echo "==== Running container test ===="
+  python3 --version
+  salmon --version
+  samtools --version-only
+  STAR --version
+  gatk --help | head -n 5
