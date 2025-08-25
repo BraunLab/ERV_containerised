@@ -1,140 +1,74 @@
-# ERV\_pipelines
+# ERV_pipelines
 
 ## Overview
 
-This repository provides scripts, reference files, and conda environments required to quantify endogenous retrovirus (ERV) expression from RNA-Seq data. It supports analysis from either BAM or FASTQ input files.
+This repository provides containerized workflows for quantifying endogenous retrovirus (ERV) expression from RNA-Seq data. It supports analysis starting from **FASTQ** or **BAM** files and uses containerized environments for reproducibility via **Apptainer/Singularity**.
 
-The repository includes two distinct ERV quantification workflows:
+The repository implements two main ERV quantification approaches:
 
-* **hQ (hervQuant)**: From the Vincent Lab – [hervQuant GitHub](https://unclineberger.org/vincentlab/resources/)
-* **eNM (ERV NatMed)**: Based on the methodology described in [Braun et al., *Nature Medicine*, 2020](https://www.nature.com/articles/s41591-020-0839-y)
-
----
-
-## Directory Structure
-
-```
-ERV_pipelines/
-├── eNM_ref/                  # Reference files for eNM pipeline (hg19, Bowtie2 + HTSeq)
-├── erv-pipe.yml             # Conda environment YAML for eNM pipeline
-├── hQ_ref/                  # Reference files for hQ pipeline (hg19, STAR + Salmon)
-├── README.md
-├── wf_erv_natmed.bam.v1.sh  # eNM pipeline (BAM input)
-├── wf_erv_natmed.fq.v1.sh   # eNM pipeline (FASTQ input)
-├── wf_hervQuant.bam.v1.sh   # hQ pipeline (BAM input)
-├── wf_hervQuant.fq.v1.sh    # hQ pipeline (FASTQ input)
-└── wf_joblist.v1.sh         # Submission helper script
-```
+* **hQ (hervQuant)** – Vincent Lab methodology ([GitHub link](https://unclineberger.org/vincentlab/resources/))
+* **eNM (ERV NatMed)** – Based on [Braun et al., *Nature Medicine*, 2020](https://www.nature.com/articles/s41591-020-0839-y)
 
 ---
 
-## Reference Directories
+## Repository Structure
 
-### `hQ_ref/`
+ERV_containersied/
+├── enm_pipeline.def                # Singularity definition file for eNM pipeline
+├── ERV_quantification-eNM.docx     # Documentation for eNM pipeline
+├── ERV_quantification-hervQuant.docx # Documentation for hQ pipeline
+├── hq_pipeline.def                 # Singularity definition file for hQ pipeline
+├── README.md                       # This documentation file
+├── wf_erv_natmed.sif.sh            # eNM workflow (containerized)
+└── wf_hervQuant.bam.sif.v1.sh      # hQ workflow (containerized)
 
-Contains all reference files based on **hg19**, required to:
-
-* Align reads using **STAR**
-* Quantify expression using **Salmon**
-
-### `eNM_ref/`
-
-Contains all reference files based on **hg19**, required to:
-
-* Align reads using **Bowtie2**
-* Quantify expression using **HTSeq**
+**Notes:**
+- `.def` files define container build specifications.
+- `.sif` files are built from `.def` files using `apptainer build`.
+- `.sh` files are workflow scripts to execute pipelines using the `.sif` containers.
 
 ---
 
-## Conda Environment Setup
+## Containerized Pipelines
 
-To run the **eNM** pipeline, set up the conda environment as follows:
+### **hervQuant (hQ) Pipeline**
+- Aligns reads with **STAR**
+- Filters mapped reads for ERV sequences
+- Quantifies expression with **Salmon**
+
+Script:  
+`wf_hervQuant.bam.sif.v1.sh` or `wf_hervQuant.fq.sif.v1.sh`
+
+### **eNM (ERV NatMed) Pipeline**
+- Aligns reads with **Bowtie2**
+- Quantifies expression with **HTSeq**
+
+Script:  
+`wf_erv_natmed.sif.sh`
+
+---
+
+## How to Build the Singularity (`.sif`) Container
+
+From the `.def` files provided in this repository, build the container as follows:
 
 ```bash
-conda env create -f erv-pipe.yml --name erv-pipe
-```
+# For hervQuant pipeline
+apptainer build hq.sif hq_pipeline.def
 
-Activate it before running the pipeline:
+# For eNM pipeline
+apptainer build enm.sif enm_pipeline.def
 
-```bash
-conda activate erv-pipe
-```
+Requirements:
+	•	Apptainer (or Singularity) installed
+	•	Internet access to pull required base images and dependencies during build
 
----
+⸻
 
-## Workflow Scripts
+Support
 
-Choose the appropriate script depending on whether your input is in **BAM** or **FASTQ** format.
-
-### eNM Pipeline
-
-* `wf_erv_natmed.bam.v1.sh`
-* `wf_erv_natmed.fq.v1.sh`
-
-### hQ Pipeline
-
-* `wf_hervQuant.bam.v1.sh`
-* `wf_hervQuant.fq.v1.sh`
+For questions or issues, please contact:
+📧 deepak(dot)poduval(at)yale(dot)edu
 
 ---
 
-## Running the Pipelines
-
-### 1. Set Up
-
-Download or clone the repository into the same folder containing your BAM or FASTQ files.
-
-Repository location on McLeary (Yale HPC):
-`/gpfs/gibbs/pi/braun/workflows/ERV`
-
-GitHub:
-[https://github.com/BraunLab/ERV\_pipelines](https://github.com/BraunLab/ERV_pipelines)
-
----
-
-### 2. Submit the Job List
-
-```bash
-sbatch wf_joblist.v1.sh
-```
-
-This generates a submission script (e.g., `dsq-joblist-2022-09-14.sh`) using [dSQ](https://docs.ycrc.yale.edu/clusters-at-yale/job-scheduling/dsq/) for batch scheduling.
-
-You will see a message indicating the generated submission file. Then run:
-
-```bash
-sbatch dsq-joblist-2022-09-14.sh
-```
-
----
-
-### 3. Monitor Job Progress
-
-```bash
-module load dSQ
-dsqa -j <jobid>
-```
-
-Replace `<jobid>` with your actual job ID.
-
----
-
-### 4. Rerun Failed Jobs (if any)
-
-If jobs fail due to resource issues:
-
-```bash
-module load dSQ
-dsqa -j <jobid> -f jobsfile.txt > re-run_jobs.txt 2> <jobid>_report.txt
-
-dsq --job-file re-run_jobs.txt --time=2-00:00:00 --cpus-per-task=5 --mem=35G --mail-type=ALL
-```
-
-For more information, visit the [Yale dSQ documentation](https://docs.ycrc.yale.edu/clusters-at-yale/job-scheduling/dsq/).
-
----
-
-## Questions or Support
-
-For questions, feedback, or assistance, please contact:
-📧 **deepak(dot)poduval(at)yale(dot)edu**
